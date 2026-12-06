@@ -5,6 +5,8 @@ datasets/
 ENUNCIADO.html
 __pycache__/
 baseline_resnet56.json
+baseline_resnet56.onnx
+baseline_resnet56.pth
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
