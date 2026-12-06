@@ -23,3 +23,8 @@ override-dependencies = [
     "onnx>=1.14.0",
     "setuptools>=0.0",
 ]
+
+[dependency-groups]
+dev = [
+    "matplotlib>=3.10.9",
+]
