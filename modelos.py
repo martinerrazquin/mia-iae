@@ -106,6 +106,61 @@ CONFIGS: dict[str, dict] = {
     # Baseline provisto (y teacher para KD).
     "resnet56": resnet_cifar(9),
     "resnet20": resnet_cifar(3),
+
+    ### MODELOS PROPIOS
+    "mobilenetv2_v1": {
+        "stem": (16, 1),
+        "stages": [
+            # type, channels, blocks, stride, expansion
+            ("ir",  24, 1, 2, 1),
+            ("ir",  24, 1, 1, 1),
+            ("ir",  32, 2, 2, 2),
+            ("ir",  48, 2, 1, 3),
+            ("ir",  64, 2, 2, 2),
+            ("ir",  96, 1, 1, 2),
+        ],
+        "head": 96,
+    },
+
+    "mobilenetv2_v2": {
+        "stem": (16, 1),
+        "stages": [
+            ("ir", 24, 1, 2, 1),
+            ("ir", 24, 1, 1, 1),
+            ("ir", 32, 2, 2, 2),
+            ("ir", 48, 2, 1, 3),
+            ("ir", 64, 2, 2, 2),
+            ("ir", 80, 1, 1, 2),
+        ],
+        "head": None,
+    },
+
+    "mobilenetv2_v3": {
+        "stem": (16, 1),
+        "stages": [
+            ("ir", 24, 1, 2, 1),
+            ("ir", 24, 1, 1, 1),
+            ("ir", 32, 2, 2, 2),
+            ("ir", 48, 2, 1, 3),
+            ("ir", 64, 2, 2, 2),
+            ("ir", 72, 1, 1, 2),
+        ],
+        "head": None,
+    },
+
+    "mobilenetv2_gold_v1": {
+        "stem": (12, 1),
+        "stages": [
+            # type, channels, blocks, stride, expansion
+            ("ir", 16, 1, 2, 1),
+            ("ir", 16, 1, 1, 1),
+            ("ir", 24, 2, 2, 2),
+            ("ir", 32, 1, 1, 2),
+            ("ir", 48, 1, 2, 2),
+            ("ir", 64, 1, 1, 1),
+        ],
+        "head": None,
+    },
 }
 
 
