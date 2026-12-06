@@ -1,0 +1,16 @@
+{
+  "modelo": "mobilenetv2_gold_v1_ce_400.onnx",
+  "parametros": 24844,
+  "macs": 1336320,
+  "pico_activaciones_bytes": 15360,
+  "pico_en": "Conv /features/features.0/features.0.0/Conv",
+  "pesos_bytes": 52112,
+  "acc_int8": 0.5353,
+  "acc_float": 0.5546,
+  "niveles": [
+    "Oro"
+  ],
+  "nivel": "Oro",
+  "compite": false,
+  "score": 0.03212645240007241
+}

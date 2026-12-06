@@ -30,4 +30,5 @@ Como comparación de gaps en estimación de pesos finales, se tienen los siguien
 config | archivo ONNX | peso estimado (kB) | peso real (kB) | gap pesos (%)
 ------ | ------------ | ------------------ | -------------- | -------------
 `resnet56` | `baseline_resnet56.onnx` | 945 | 949 | 0.42
+`mobilenetv2_gold_v1` | `mobilenetv2_gold_v1_ce_400.onnx` | 50.9 | 50.9 | 0
 
