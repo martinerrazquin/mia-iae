@@ -1,3 +1,11 @@
+salidas/
+datasets/
+*.espdl
+*.info
+ENUNCIADO.html
+__pycache__/
+baseline_resnet56.json
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
