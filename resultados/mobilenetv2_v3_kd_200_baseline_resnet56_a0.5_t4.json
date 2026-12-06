@@ -1,0 +1,17 @@
+{
+  "modelo": "mobilenetv2_v3_kd_200_baseline_resnet56_a0.5_t4.onnx",
+  "parametros": 90092,
+  "macs": 4006432,
+  "pico_activaciones_bytes": 21504,
+  "pico_en": "Conv /features/features.6/f/f.1/f.1.0/Conv",
+  "pesos_bytes": 130352,
+  "acc_int8": 0.6463,
+  "acc_float": 0.6635,
+  "niveles": [
+    "Bronce",
+    "Plata"
+  ],
+  "nivel": "Plata",
+  "compite": true,
+  "score": 0.08299974952907263
+}
