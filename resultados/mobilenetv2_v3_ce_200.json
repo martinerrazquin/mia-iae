@@ -1,0 +1,17 @@
+{
+  "modelo": "mobilenetv2_v3_ce_200.onnx",
+  "parametros": 90092,
+  "macs": 4006432,
+  "pico_activaciones_bytes": 21504,
+  "pico_en": "Conv /features/features.6/f/f.1/f.1.0/Conv",
+  "pesos_bytes": 131024,
+  "acc_int8": 0.6304,
+  "acc_float": 0.6368,
+  "niveles": [
+    "Bronce",
+    "Plata"
+  ],
+  "nivel": "Plata",
+  "compite": true,
+  "score": 0.08334551391534085
+}

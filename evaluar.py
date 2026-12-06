@@ -4,7 +4,7 @@ evaluar.py — evaluador oficial del TP final (competencia CIFAR-100, ESP32-S3).
 Uso:
     uv run python evaluar.py modelo.onnx                 # evaluación completa
     uv run python evaluar.py modelo.onnx --rapido        # sólo métricas estáticas (sin cuantizar)
-    uv run python evaluar.py modelo.onnx --json res.json
+    uv run python evaluar.py modelo.onnx --json          # guarda resultados/modelo.json
 
 Qué hace, en orden:
   1. Verifica la interfaz: una entrada float [1,3,32,32] (RGB normalizado, ver
@@ -334,8 +334,10 @@ def main() -> int:
     fijar_hashseed()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("onnx", type=Path)
-    ap.add_argument("--rapido", action="store_true", help="sólo métricas estáticas, sin cuantizar")
-    ap.add_argument("--json", type=Path, help="guardar resultados en JSON")
+    modo = ap.add_mutually_exclusive_group()
+    modo.add_argument("--rapido", action="store_true", help="sólo métricas estáticas, sin cuantizar")
+    modo.add_argument("--json", action="store_true",
+                      help="guardar resultados en resultados/<modelo>.json")
     ap.add_argument("--espdl", type=Path, help="dónde guardar el .espdl (default: junto al .onnx)")
     ap.add_argument("--n-test", type=int, default=10000, help="imágenes de test (default: todas)")
     ap.add_argument("--sin-float", action="store_true", help="no medir la accuracy float")
@@ -344,6 +346,24 @@ def main() -> int:
                          "difiere en décimas; el resultado oficial es el de CPU")
     ap.add_argument("--verbose", action="store_true", help="mostrar el log completo de esp-ppq")
     args = ap.parse_args()
+
+    ruta_json = None
+    sobrescribir = False
+    if args.json:
+        ruta_json = Path("resultados") / args.onnx.with_suffix(".json").name
+        if ruta_json.exists() or ruta_json.is_symlink():
+            if not ruta_json.is_file():
+                ap.error(f"la ruta {ruta_json} existe y no es un archivo regular")
+            print(f"[WARN] El archivo {ruta_json} ya existe.")
+            try:
+                respuesta = input("¿Sobrescribirlo y continuar? [s/N]: ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                respuesta = ""
+            if respuesta not in {"s", "sí", "si", "y", "yes"}:
+                print("\nEvaluación cancelada.")
+                return 1
+            sobrescribir = True
+        ruta_json.parent.mkdir(parents=True, exist_ok=True)
 
     modelo = onnx.load(str(args.onnx))
     errores = verificar_interfaz(modelo)
@@ -407,8 +427,16 @@ def main() -> int:
             r["score"] = s
             print(f"Score:                 {s:.4f}  (menor es mejor)")
 
-    if args.json:
-        args.json.write_text(json.dumps(r, indent=2, ensure_ascii=False))
+    if ruta_json is not None:
+        # Si no existía al comenzar, no pisar un archivo creado durante la evaluación.
+        try:
+            with ruta_json.open("w" if sobrescribir else "x", encoding="utf-8") as f:
+                json.dump(r, f, indent=2, ensure_ascii=False)
+        except FileExistsError:
+            print(f"[ERROR] El archivo {ruta_json} apareció durante la evaluación; no se sobrescribe.",
+                  file=sys.stderr)
+            return 1
+        print(f"Resultados guardados:   {ruta_json}")
     return 1 if errores else 0
 
 
