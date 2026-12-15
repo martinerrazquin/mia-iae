@@ -253,22 +253,60 @@ CONFIGS: dict[str, dict] = {
         "head": None,
     },
 
-    "uib_v1_light": {
-        "stem": (24, 2, 5),
+    "uib_v2a": {
+        "stem": (16, 1, 3),
         "stages": [
-            # type, cout, n, stride, mid, k_start, k_mid, downsample, expand
-
             # 16x16
-            ("uib", 24, 1, 1, 24, 0, 3, "middle", False),
+            ("uib", 24, 1, 2, 16, 0, 3, "middle", False),
 
             # 8x8
             ("uib", 32, 1, 2, 48, 5, 0, "start", True),
             ("uib", 32, 1, 1, 64, 0, 3, "middle", True),
-            ("uib", 48, 1, 1, 72, 0, 3, "middle", True),  # 80 -> 72
-            ("uib", 48, 1, 1, 80, 0, 3, "middle", True),  # 96 -> 80
+            ("uib", 48, 1, 1, 80, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 96, 0, 3, "middle", True),
 
             # 4x4
-            ("uib", 64, 1, 2, 56, 5, 0, "start", True),   # 64 -> 56
+            ("uib", 64, 1, 2, 64, 5, 0, "start", True),
+            ("uib", 64, 1, 1, 64, 0, 3, "middle", False),
+        ],
+        "head": None,
+    },
+
+    "uib_v2b": {
+        "stem": (16, 1, 3),
+        "stages": [
+            # 16x16
+            ("uib", 24, 1, 2, 16, 0, 3, "middle", False),
+            ("uib", 24, 1, 1, 24, 0, 3, "middle", False),  # extra layer
+
+            # 8x8
+            ("uib", 32, 1, 2, 48, 5, 0, "start", True),
+            ("uib", 32, 1, 1, 64, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 80, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 96, 0, 3, "middle", True),
+
+            # 4x4
+            ("uib", 64, 1, 2, 64, 5, 0, "start", True),
+            ("uib", 64, 1, 1, 64, 0, 3, "middle", False),
+        ],
+        "head": None,
+    },
+
+    "uib_v2c": {
+        "stem": (16, 1, 3),
+        "stages": [
+            # 16x16
+            ("uib", 24, 1, 2, 16, 0, 3, "middle", False),
+            ("uib", 24, 1, 1, 24, 0, 3, "middle", False),  # NEW
+
+            # 8x8
+            ("uib", 32, 1, 2, 48, 5, 3, "start", True), # ExtraDW
+            ("uib", 32, 1, 1, 64, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 80, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 96, 0, 3, "middle", True),
+
+            # 4x4
+            ("uib", 64, 1, 2, 64, 5, 3, "start", True), # ExtraDW
             ("uib", 64, 1, 1, 64, 0, 3, "middle", False),
         ],
         "head": None,
