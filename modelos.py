@@ -5,8 +5,11 @@ Modelos del TP.
 describir arquitecturas sin escribir una clase por modelo.
 
     cfg = {
-        "stem": (canales, stride),                  # conv 3x3 + BN + ReLU
-        "stages": [(tipo, canales, n_bloques, stride, expansion), ...],
+        "stem": (canales, stride, kernel),         # kernel opcional (default 3)
+        "stages": [
+            (tipo, canales, n_bloques, stride, expansion),  # bloques originales
+            ("uib", cout, n, stride, mid, k_start, k_mid, downsample, expand),
+        ],
         "head": canales | None,                     # conv 1x1 antes del pooling (opcional)
     }
 
@@ -16,12 +19,21 @@ Tipos de bloque:
              ESP-DL no tiene el zero-padding por canales de la opción A).
   - "ir":    inverted residual de MobileNetV2 (1x1 expand → dw3x3 → 1x1 project).
   - "dws":   depthwise separable (dw3x3 → 1x1), sin atajo.
+  - "uib":   Universal Inverted Bottleneck (MobileNetV4), con DW inicial y
+             DW intermedia opcionales (kernel 0 = sin DW). Usa mid absoluto,
+             no factor de expansión. downsample="middle" por defecto;
+             k_start=0, k_mid=3, expand=True por defecto (incluso si mid == cin).
+             Con expand=False se omite la primera PW y se requiere mid == cin.
+             El stride sólo se aplica al primer bloque de cada stage.
+             mid es fijo para todos los bloques de un stage UIB.
 
 Pueden usar cualquier arquitectura: esto es sólo una ayuda. El baseline
 (ResNet-56) está definido acá.
 """
 
 from __future__ import annotations
+
+from numbers import Integral
 
 import torch
 import torch.nn as nn
@@ -72,17 +84,76 @@ class DWS(nn.Module):
         return self.f(x)
 
 
-BLOQUES = {"basic": Basic, "ir": InvRes, "dws": DWS}
+class UIB(nn.Module):
+    """DW inicial → PW expansión → DW intermedia → PW proyección.
+
+    Las DW son opcionales; la expansión es explícita e independiente de mid.
+    Variante adaptada al TP: BN y ReLU como en InvRes, sin layer scale.
+    """
+    def __init__(self, cin, cout, s, mid, k_start=0, k_mid=3,
+                 downsample="middle", expand=True):
+        super().__init__()
+        if isinstance(mid, bool) or not isinstance(mid, Integral) or mid < 1:
+            raise ValueError("UIB: mid debe ser un entero positivo")
+        for k in (k_start, k_mid):
+            if (isinstance(k, bool) or not isinstance(k, Integral)
+                    or k < 0 or (k != 0 and k % 2 == 0)):
+                raise ValueError("UIB: kernels DW deben ser 0 o enteros impares positivos")
+        if isinstance(s, bool) or not isinstance(s, Integral) or s not in (1, 2):
+            raise ValueError("UIB: stride debe ser 1 o 2")
+        if downsample not in ("start", "middle"):
+            raise ValueError("UIB: downsample debe ser 'start' o 'middle'")
+        if not isinstance(expand, bool):
+            raise ValueError("UIB: expand debe ser booleano")
+        if not expand and mid != cin:
+            raise ValueError("UIB: sin expansión se requiere mid == cin")
+        if not expand and not (k_start or k_mid):
+            raise ValueError("UIB: sin expansión se requiere al menos una DW")
+        if s > 1 and not (k_start if downsample == "start" else k_mid):
+            raise ValueError("UIB: el downsampling requiere una DW en la posición indicada")
+
+        s_start = s if downsample == "start" else 1
+        s_mid = s if downsample == "middle" else 1
+
+        # La primera DW es lineal, salvo si es la única fuente de no linealidad.
+        self.start_dw = (conv_bn(cin, cin, k_start, s_start, g=cin,
+                                 act=not expand and not k_mid) if k_start else None)
+        self.expansion = conv_bn(cin, mid, 1) if expand else None
+        self.middle_dw = conv_bn(mid, mid, k_mid, s_mid, g=mid) if k_mid else None
+        self.projection = conv_bn(mid, cout, 1, act=False)
+        self.res = s == 1 and cin == cout
+
+    def forward(self, x):
+        y = x
+        if self.start_dw is not None:
+            y = self.start_dw(y)
+        if self.expansion is not None:
+            y = self.expansion(y)
+        if self.middle_dw is not None:
+            y = self.middle_dw(y)
+        y = self.projection(y)
+        return x + y if self.res else y
+
+
+BLOQUES = {"basic": Basic, "ir": InvRes, "dws": DWS, "uib": UIB}
 
 
 class Red(nn.Module):
     def __init__(self, cfg: dict, num_clases: int = 100):
         super().__init__()
-        c, s = cfg["stem"]
-        capas = [conv_bn(3, c, 3, s)]
-        for tipo, cout, n, stride, exp in cfg["stages"]:
+        stem = cfg["stem"]
+        if len(stem) == 2:
+            c, s = stem
+            k = 3
+        else:
+            c, s, k = stem
+        if isinstance(k, bool) or not isinstance(k, Integral) or k < 1 or k % 2 == 0:
+            raise ValueError("stem: kernel debe ser un entero impar positivo")
+        capas = [conv_bn(3, c, k, s)]
+        for tipo, cout, n, stride, ancho, *opciones in cfg["stages"]:
             for i in range(n):
-                capas.append(BLOQUES[tipo](c, cout, stride if i == 0 else 1, exp))
+                capas.append(BLOQUES[tipo](c, cout, stride if i == 0 else 1,
+                                           ancho, *opciones))
                 c = cout
         if cfg.get("head"):
             capas.append(conv_bn(c, cfg["head"], 1))
@@ -158,6 +229,47 @@ CONFIGS: dict[str, dict] = {
             ("ir", 32, 1, 1, 2),
             ("ir", 48, 1, 2, 2),
             ("ir", 64, 1, 1, 1),
+        ],
+        "head": None,
+    },
+
+    # UIBv1
+    "uib_v1": {
+        # 5x5 con stride 2
+        "stem": (24, 2, 5),
+        "stages": [
+            # tipo, cout, n, stride, mid, k_start, k_mid, downsample, expand
+            # 16x16
+            ("uib", 24, 1, 1, 24, 0, 3, "middle", False),
+            # 8x8
+            ("uib", 32, 1, 2, 48, 5, 0, "start", True),
+            ("uib", 32, 1, 1, 64, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 80, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 96, 0, 3, "middle", True),
+            # 4x4
+            ("uib", 64, 1, 2, 64, 5, 0, "start", True),
+            ("uib", 64, 1, 1, 64, 0, 3, "middle", False),
+        ],
+        "head": None,
+    },
+
+    "uib_v1_light": {
+        "stem": (24, 2, 5),
+        "stages": [
+            # type, cout, n, stride, mid, k_start, k_mid, downsample, expand
+
+            # 16x16
+            ("uib", 24, 1, 1, 24, 0, 3, "middle", False),
+
+            # 8x8
+            ("uib", 32, 1, 2, 48, 5, 0, "start", True),
+            ("uib", 32, 1, 1, 64, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 72, 0, 3, "middle", True),  # 80 -> 72
+            ("uib", 48, 1, 1, 80, 0, 3, "middle", True),  # 96 -> 80
+
+            # 4x4
+            ("uib", 64, 1, 2, 56, 5, 0, "start", True),   # 64 -> 56
+            ("uib", 64, 1, 1, 64, 0, 3, "middle", False),
         ],
         "head": None,
     },
