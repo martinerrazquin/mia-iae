@@ -313,6 +313,7 @@ def main():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     args.salidas.mkdir(parents=True, exist_ok=True)
     nombre = args.nombre or args.modelo
+    print(f"[{nombre}]", flush=True)
 
     d = cargar_splits()
     xtr, ytr = normalizar(d["train"][0].to(dev)), d["train"][1].to(dev)
@@ -330,10 +331,10 @@ def main():
     args.dropout = cfg.get("dropout")  # valor efectivo para reproducir el run
     if args.init_from is not None:
         inicializar_desde(modelo, cfg, args.init_from)
-        print(f"[{nombre}] Fine-tuning desde {args.init_from.name} "
+        print(f"Fine-tuning desde {args.init_from.name} "
               f"(val inicial {evaluar(modelo, xva, yva):.4f})", flush=True)
     n_params = sum(p.numel() for p in modelo.parameters())
-    print(f"[{nombre}] parámetros: {n_params:,}")
+    print(f"parámetros: {n_params:,}")
 
     teacher = None
     if args.teacher:
@@ -341,10 +342,10 @@ def main():
         teacher = construir(ck["cfg"]).to(dev).to(memory_format=torch.channels_last)
         teacher.load_state_dict(ck["state_dict"])
         teacher.eval()
-        print(f"[{nombre}] KD desde {args.teacher.name} (val {evaluar(teacher, xva, yva):.4f})")
+        print(f"KD desde {args.teacher.name} (val {evaluar(teacher, xva, yva):.4f})")
 
     opt = crear_optimizador(modelo, args)
-    print(f"[{nombre}] optimizer: {args.optimizer}, lr pico: {args.lr:g}, wd: {args.wd:g}")
+    print(f"optimizer: {args.optimizer}, lr pico: {args.lr:g}, wd: {args.wd:g}")
     pasos = args.epocas * ((len(xtr) + args.bs - 1) // args.bs)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[g["lr"] for g in opt.param_groups], total_steps=pasos,
                                                 pct_start=0.05, anneal_strategy="cos",
@@ -405,7 +406,7 @@ def main():
                 mejor_estado = {k: v.detach().cpu().clone() for k, v in modelo.state_dict().items()}
             row["seg"] = round(time.time() - t0)
             hist.append(row)
-            print(f"[{nombre}] ep {ep:3d}  val {acc:.4f}  best {mejor:.4f}  lr {lr:.3g}  "
+            print(f"ep {ep:3d}  val {acc:.4f}  best {mejor:.4f}  lr {lr:.3g}  "
                   f"train {train_ok:.4f}  CE {train_ce:.4f}  val_CE {val_loss:.4f}{extra}  "
                   f"({time.time() - t0:.0f}s)", flush=True)
 
@@ -426,7 +427,7 @@ def main():
         bn_recalibration = {"n": len(idx_bn), "val_antes": antes, "val_despues": despues,
                             "loss_antes": loss_antes, "loss_despues": loss_despues,
                             "aceptada": aceptada}
-        print(f"[{nombre}] BN recalibration: val {antes:.4f} -> {despues:.4f}; "
+        print(f"BN recalibration: val {antes:.4f} -> {despues:.4f}; "
               f"{'aceptada' if aceptada else 'descartada'}", flush=True)
     regularizacion = {"pad_mode": args.pad_mode, "cutout_size": args.cutout_size,
                       "cutout_p": args.cutout_p, "dropout": cfg.get("dropout"),
