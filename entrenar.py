@@ -2,19 +2,19 @@
 entrenar.py — entrena un modelo de modelos.CONFIGS sobre CIFAR-100, con KD opcional.
 
 Uso:
-    uv run python entrenar.py resnet56 --epocas 200                       # baseline
-    uv run python entrenar.py resnet20 --epocas 200 --teacher baseline_resnet56.pth  # con KD
+    uv run python entrenar.py config.json
 
-Guarda en salidas/ (o en --salidas): <nombre>.pth (state_dict + cfg), <nombre>.onnx (entrada
-[1,3,32,32]) del mejor checkpoint en val, y <nombre>.log.json con la historia de val.
---tail-epocas agrega épocas a LR constante después de OneCycleLR.
+La configuración es un objeto JSON plano. Ver config_ejemplo.json.
+Guarda al finalizar <nombre>.pth, <nombre>.onnx y <nombre>.log.json.
+El lanzador de Colab archiva una copia exacta del JSON de entrada.
+Las rutas relativas de teacher, init_from y salidas se resuelven respecto al JSON de entrada.
+init_from permite inicializar pesos y buffers desde un .pth propio, sin restaurar
+el optimizador ni el scheduler; null entrena desde cero.
+El mejor checkpoint en val se conserva en RAM hasta finalizar el entrenamiento.
 
-Receta por defecto: SGD (momentum 0.9, nesterov), lr 0.1 con cosine, weight decay 5e-4,
-batch 128, crop+flip, AMP. Con --teacher: pérdida de Hinton,
-alpha·T²·KL(softmax(t/T) || softmax(s/T)) + (1−alpha)·CE.
-Optimizadores opcionales: AdamW y MuonConv + AdamW.
-Registra CE/accuracy de train y val, y de un subconjunto fijo de train sin augment.
-Opcionales: padding reflect, Cutout, dropout y recalibración BN post-entrenamiento.
+Receta por defecto: SGD (momentum 0.9, nesterov), OneCycleLR, LR pico 0.1,
+weight decay 5e-4, batch 128, crop+flip, AMP. KD, AdamW, MuonConv,
+Cutout, padding reflect, dropout y recalibración BN opcionales.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ import argparse
 import json
 import math
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -32,7 +33,7 @@ from torch import nn
 from datos import augment, batches, cargar_splits, normalizar
 from modelos import CONFIGS, construir, exportar_onnx
 
-SALIDAS = Path(__file__).resolve().parent / "salidas"  # default de --salidas
+SALIDAS = Path(__file__).resolve().parent / "salidas"  # default de salidas
 
 
 @torch.no_grad()
@@ -177,61 +178,136 @@ def crear_optimizador(modelo, args):
     return adam
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("modelo", choices=sorted(CONFIGS))
-    ap.add_argument("--epocas", type=int, default=200)
-    ap.add_argument("--optimizer", choices=("sgd", "adamw", "muon"), default="sgd")
-    ap.add_argument("--lr", type=float, default=None,
-                    help="LR pico: default SGD 0.1; AdamW/Muon 0.001")
-    ap.add_argument("--adam-lr", type=float, default=0.001,
-                    help="LR pico del AdamW auxiliar de Muon")
-    ap.add_argument("--adam-wd", type=float, default=0.01,
-                    help="weight decay del AdamW auxiliar de Muon")
-    ap.add_argument("--train-eval-n", type=int, default=5000,
-                    help="subconjunto fijo train sin augment para diagnóstico (0 desactiva)")
-    ap.add_argument("--final-div-factor", type=float, default=1000,
-                    help="divisor del LR inicial para obtener el LR mínimo de OneCycle")
-    ap.add_argument("--tail-epocas", type=int, default=0,
-                    help="épocas adicionales a LR mínimo constante después de OneCycle")
-    ap.add_argument("--wd", type=float, default=None,
-                    help="default SGD 5e-4; AdamW/Muon 0.01")
-    ap.add_argument("--pad-mode", choices=("constant", "reflect"), default="constant")
-    ap.add_argument("--cutout-size", type=int, default=0,
-                    help="lado del cuadrado Cutout; 0 desactiva")
-    ap.add_argument("--cutout-p", type=float, default=0.5,
-                    help="probabilidad Cutout por imagen")
-    ap.add_argument("--dropout", type=float, default=None,
-                    help="override del dropout de cfg; 0 desactiva")
-    ap.add_argument("--recalibrate-bn", action="store_true",
-                    help="recalibra BN del mejor checkpoint con 5000 imágenes de train; conserva sólo si mejora val")
-    ap.add_argument("--bs", type=int, default=128)
-    ap.add_argument("--teacher", type=Path, default=None)
-    ap.add_argument("--alpha", type=float, default=0.9)
-    ap.add_argument("--T", type=float, default=4.0)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--nombre", default=None, help="nombre de salida (default: el del modelo)")
-    ap.add_argument("--salidas", type=Path, default=SALIDAS, help="carpeta de salida")
-    args = ap.parse_args()
+@dataclass
+class ConfigEntrenamiento:
+    modelo: str
+    epocas: int = 200
+    optimizer: str = "sgd"
+    lr: float | None = None
+    adam_lr: float = 0.001
+    adam_wd: float = 0.01
+    train_eval_n: int = 5000
+    final_div_factor: float = 1000
+    tail_epocas: int = 0
+    wd: float | None = None
+    pad_mode: str = "constant"
+    cutout_size: int = 0
+    cutout_p: float = 0.5
+    dropout: float | None = None
+    recalibrate_bn: bool = False
+    bs: int = 128
+    teacher: Path | None = None
+    init_from: Path | None = None
+    alpha: float = 0.9
+    T: float = 4.0
+    seed: int = 0
+    nombre: str | None = None
+    salidas: Path = SALIDAS
+
+
+def cargar_config(ruta: Path) -> ConfigEntrenamiento:
+    """Carga y valida JSON; resuelve defaults y rutas antes de entrenar."""
+    ruta = ruta.resolve()
+    raw = json.loads(ruta.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("La configuración debe ser un objeto JSON")
+    desconocidos = raw.keys() - ConfigEntrenamiento.__dataclass_fields__.keys()
+    if desconocidos:
+        raise ValueError(f"Campos desconocidos: {', '.join(sorted(desconocidos))}")
+    if "modelo" not in raw:
+        raise ValueError("Falta el campo modelo")
+    args = ConfigEntrenamiento(**raw)
+
+    for k in ("epocas", "bs", "train_eval_n", "tail_epocas", "cutout_size", "seed"):
+        if type(getattr(args, k)) is not int:
+            raise ValueError(f"{k} debe ser un entero")
+    for k in ("lr", "wd", "dropout", "adam_lr", "adam_wd", "final_div_factor", "cutout_p", "alpha", "T"):
+        v = getattr(args, k)
+        if v is None and k in ("lr", "wd", "dropout"):
+            continue
+        if type(v) not in (int, float) or not math.isfinite(v):
+            raise ValueError(f"{k} debe ser un número finito")
+    if type(args.recalibrate_bn) is not bool:
+        raise ValueError("recalibrate_bn debe ser true o false")
+    if not isinstance(args.modelo, str) or args.modelo not in CONFIGS:
+        raise ValueError(f"Modelo desconocido: {args.modelo!r}")
+    if args.optimizer not in ("sgd", "adamw", "muon"):
+        raise ValueError("optimizer debe ser sgd, adamw o muon")
+    if args.pad_mode not in ("constant", "reflect"):
+        raise ValueError("pad_mode debe ser constant o reflect")
+
     if args.lr is None:
         args.lr = 0.1 if args.optimizer == "sgd" else 0.001
     if args.wd is None:
         args.wd = 5e-4 if args.optimizer == "sgd" else 0.01
     if args.epocas < 1 or args.bs < 1 or args.train_eval_n < 0:
-        ap.error("epocas y bs deben ser positivos; train-eval-n debe ser >= 0")
-    if not all(math.isfinite(x) and x > 0 for x in (args.lr, args.adam_lr)):
-        ap.error("LR debe ser positivo y finito")
-    if not all(math.isfinite(x) and x >= 0 for x in (args.wd, args.adam_wd)):
-        ap.error("weight decay debe ser no negativo y finito")
-    if not 0 < args.final_div_factor < float("inf"):
-        ap.error("--final-div-factor debe ser positivo y finito")
+        raise ValueError("epocas y bs deben ser positivos; train_eval_n debe ser >= 0")
+    if args.lr <= 0 or args.adam_lr <= 0:
+        raise ValueError("LR debe ser positivo")
+    if args.wd < 0 or args.adam_wd < 0:
+        raise ValueError("weight decay debe ser no negativo")
+    if args.final_div_factor <= 0:
+        raise ValueError("final_div_factor debe ser positivo")
     if args.tail_epocas < 0:
-        ap.error("--tail-epocas debe ser >= 0")
-
+        raise ValueError("tail_epocas debe ser >= 0")
     if not 0 <= args.cutout_size <= 32 or not 0 <= args.cutout_p <= 1:
-        ap.error("Cutout requiere tamaño en [0, 32] y probabilidad en [0, 1]")
+        raise ValueError("Cutout requiere tamaño en [0, 32] y probabilidad en [0, 1]")
     if args.dropout is not None and not 0 <= args.dropout < 1:
-        ap.error("--dropout debe estar en [0, 1)")
+        raise ValueError("dropout debe estar en [0, 1)")
+    if not 0 <= args.alpha <= 1 or args.T <= 0:
+        raise ValueError("KD requiere alpha en [0, 1] y T > 0")
+    if not -(2**63) <= args.seed <= 2**64 - 1:
+        raise ValueError("seed fuera del rango de torch.manual_seed")
+
+    if args.nombre is None or args.nombre == "":
+        args.nombre = args.modelo
+    if (not isinstance(args.nombre, str) or args.nombre in (".", "..")
+            or any(c in args.nombre for c in ("/", "\\", "\x00"))):
+        raise ValueError("nombre debe ser un nombre de archivo sin directorios")
+    for k in ("teacher", "init_from", "salidas"):
+        v = getattr(args, k)
+        if k in ("teacher", "init_from") and v is None:
+            continue
+        if not isinstance(v, (str, Path)) or not str(v).strip():
+            raise ValueError(f"{k} debe ser una ruta no vacía")
+        setattr(args, k, (ruta.parent / Path(v).expanduser()).resolve())
+    if args.teacher is not None and not args.teacher.is_file():
+        raise ValueError(f"Teacher inexistente: {args.teacher}")
+    if args.init_from is not None:
+        if not args.init_from.is_file():
+            raise ValueError(f"Checkpoint inexistente: {args.init_from}")
+        if args.init_from == (args.salidas / f"{args.nombre}.pth").resolve():
+            raise ValueError("init_from no puede ser el checkpoint de salida; use otro nombre")
+    return args
+
+
+def inicializar_desde(modelo, cfg, ruta: Path):
+    """Carga estricta de pesos y buffers de un checkpoint del proyecto."""
+    ck = torch.load(ruta, map_location="cpu", weights_only=True)
+    if not isinstance(ck, dict) or not isinstance(ck.get("cfg"), dict) or "state_dict" not in ck:
+        raise ValueError(f"Checkpoint inválido (se requiere cfg y state_dict): {ruta}")
+
+    def arquitectura(c):
+        # Dropout no tiene parámetros ni buffers y puede cambiar en fine-tuning.
+        stem = list(c["stem"])
+        if len(stem) == 2:
+            stem.append(3)
+        return json.dumps({"stem": stem, "stages": c["stages"],
+                           "head": c.get("head") or None}, sort_keys=True)
+
+    if arquitectura(ck["cfg"]) != arquitectura(cfg):
+        raise ValueError(f"Arquitectura del checkpoint incompatible con el modelo: {ruta}")
+    modelo.load_state_dict(ck["state_dict"], strict=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Entrenamiento desde una configuración JSON")
+    ap.add_argument("config", type=Path, help="Ruta al JSON de configuración")
+    cli = ap.parse_args()
+    try:
+        args = cargar_config(cli.config)
+    except (OSError, ValueError, TypeError) as exc:
+        ap.error(str(exc))
 
     torch.manual_seed(args.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -251,6 +327,11 @@ def main():
     if args.dropout is not None:
         cfg["dropout"] = args.dropout
     modelo = construir(cfg).to(dev).to(memory_format=torch.channels_last)
+    args.dropout = cfg.get("dropout")  # valor efectivo para reproducir el run
+    if args.init_from is not None:
+        inicializar_desde(modelo, cfg, args.init_from)
+        print(f"[{nombre}] Fine-tuning desde {args.init_from.name} "
+              f"(val inicial {evaluar(modelo, xva, yva):.4f})", flush=True)
     n_params = sum(p.numel() for p in modelo.parameters())
     print(f"[{nombre}] parámetros: {n_params:,}")
 
