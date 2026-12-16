@@ -14,6 +14,7 @@ batch 128, crop+flip, AMP. Con --teacher: pérdida de Hinton,
 alpha·T²·KL(softmax(t/T) || softmax(s/T)) + (1−alpha)·CE.
 Optimizadores opcionales: AdamW y MuonConv + AdamW.
 Registra CE/accuracy de train y val, y de un subconjunto fijo de train sin augment.
+Opcionales: padding reflect, Cutout, dropout y recalibración BN post-entrenamiento.
 """
 
 from __future__ import annotations
@@ -50,6 +51,34 @@ def metricas(modelo, x, y, bs=1000):
 
 def evaluar(modelo, x, y, bs=1000):
     return metricas(modelo, x, y, bs)[0]
+
+
+@torch.no_grad()
+def recalibrar_bn(modelo, x, bs=100):
+    """Reestima estadísticas BN con train sin augment, sin dropout ni gradientes.
+
+    Conserva parámetros, momentum y modos originales; modifica sólo buffers BN.
+    Usa medias acumulativas de batches (FP32).
+    """
+    bns = [m for m in modelo.modules()
+           if isinstance(m, nn.modules.batchnorm._BatchNorm) and m.track_running_stats]
+    if not bns:
+        return
+    modos = [(m, m.training) for m in modelo.modules()]
+    momentos = [(m, m.momentum) for m in bns]
+    try:
+        modelo.eval()
+        for m in bns:
+            m.reset_running_stats()
+            m.momentum = None
+            m.train()
+        for xb in x.split(bs):
+            modelo(xb.contiguous(memory_format=torch.channels_last))
+    finally:
+        for m, momentum in momentos:
+            m.momentum = momentum
+        for m, modo in modos:
+            m.training = modo
 
 
 class MuonConv(torch.optim.Optimizer):
@@ -167,6 +196,15 @@ def main():
                     help="épocas adicionales a LR mínimo constante después de OneCycle")
     ap.add_argument("--wd", type=float, default=None,
                     help="default SGD 5e-4; AdamW/Muon 0.01")
+    ap.add_argument("--pad-mode", choices=("constant", "reflect"), default="constant")
+    ap.add_argument("--cutout-size", type=int, default=0,
+                    help="lado del cuadrado Cutout; 0 desactiva")
+    ap.add_argument("--cutout-p", type=float, default=0.5,
+                    help="probabilidad Cutout por imagen")
+    ap.add_argument("--dropout", type=float, default=None,
+                    help="override del dropout de cfg; 0 desactiva")
+    ap.add_argument("--recalibrate-bn", action="store_true",
+                    help="recalibra BN del mejor checkpoint con 5000 imágenes de train; conserva sólo si mejora val")
     ap.add_argument("--bs", type=int, default=128)
     ap.add_argument("--teacher", type=Path, default=None)
     ap.add_argument("--alpha", type=float, default=0.9)
@@ -190,6 +228,11 @@ def main():
     if args.tail_epocas < 0:
         ap.error("--tail-epocas debe ser >= 0")
 
+    if not 0 <= args.cutout_size <= 32 or not 0 <= args.cutout_p <= 1:
+        ap.error("Cutout requiere tamaño en [0, 32] y probabilidad en [0, 1]")
+    if args.dropout is not None and not 0 <= args.dropout < 1:
+        ap.error("--dropout debe estar en [0, 1)")
+
     torch.manual_seed(args.seed)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     args.salidas.mkdir(parents=True, exist_ok=True)
@@ -204,7 +247,10 @@ def main():
         idx = torch.randperm(len(xtr), generator=torch.Generator().manual_seed(args.seed))[:args.train_eval_n].to(dev)
         xtr_eval, ytr_eval = xtr[idx], ytr[idx]
 
-    modelo = construir(args.modelo).to(dev).to(memory_format=torch.channels_last)
+    cfg = dict(CONFIGS[args.modelo])
+    if args.dropout is not None:
+        cfg["dropout"] = args.dropout
+    modelo = construir(cfg).to(dev).to(memory_format=torch.channels_last)
     n_params = sum(p.numel() for p in modelo.parameters())
     print(f"[{nombre}] parámetros: {n_params:,}")
 
@@ -237,7 +283,8 @@ def main():
         stats = torch.zeros(3, device=dev, dtype=torch.float32)
         n_vistos = 0
         for xb, yb in batches(xtr, ytr, args.bs, shuffle=True):
-            xb = augment(xb).contiguous(memory_format=torch.channels_last)
+            xb = augment(xb, pad_mode=args.pad_mode, cutout_size=args.cutout_size,
+                         cutout_p=args.cutout_p).contiguous(memory_format=torch.channels_last)
             with torch.autocast("cuda", dtype=torch.float16, enabled=dev == "cuda"):
                 s = modelo(xb)
                 ce = F.cross_entropy(s, yb)
@@ -283,13 +330,34 @@ def main():
 
     modelo.load_state_dict(mejor_estado)
     modelo = modelo.float().to(memory_format=torch.contiguous_format)
-    cfg = CONFIGS[args.modelo]
-    torch.save({"cfg": cfg, "state_dict": modelo.state_dict()}, args.salidas / f"{nombre}.pth")
+    val_exportada = mejor
+    bn_recalibration = None
+    if args.recalibrate_bn:
+        # RNG independiente; exclusivamente train, sin augment ni gradientes.
+        idx_bn = torch.randperm(len(xtr), generator=torch.Generator().manual_seed(args.seed))[:5000].to(dev)
+        antes, loss_antes = metricas(modelo, xva, yva)
+        recalibrar_bn(modelo, xtr[idx_bn])
+        despues, loss_despues = metricas(modelo, xva, yva)
+        aceptada = despues > antes
+        if not aceptada:
+            modelo.load_state_dict(mejor_estado)
+        val_exportada = despues if aceptada else antes
+        bn_recalibration = {"n": len(idx_bn), "val_antes": antes, "val_despues": despues,
+                            "loss_antes": loss_antes, "loss_despues": loss_despues,
+                            "aceptada": aceptada}
+        print(f"[{nombre}] BN recalibration: val {antes:.4f} -> {despues:.4f}; "
+              f"{'aceptada' if aceptada else 'descartada'}", flush=True)
+    regularizacion = {"pad_mode": args.pad_mode, "cutout_size": args.cutout_size,
+                      "cutout_p": args.cutout_p, "dropout": cfg.get("dropout"),
+                      "recalibrate_bn": args.recalibrate_bn, "bn_recalibration": bn_recalibration}
+    torch.save({"cfg": cfg, "state_dict": modelo.state_dict(), "regularizacion": regularizacion},
+               args.salidas / f"{nombre}.pth")
     exportar_onnx(modelo, args.salidas / f"{nombre}.onnx")
     (args.salidas / f"{nombre}.log.json").write_text(json.dumps(
         {"modelo": args.modelo, "args": {k: str(v) for k, v in vars(args).items()},
          "parametros": n_params, "val_final": hist[-1]["val"],
-         "val_mejor": mejor, "mejor_epoca": mejor_epoca, "historia": hist}, indent=2))
+         "val_mejor": mejor, "mejor_epoca": mejor_epoca, "val_exportada": val_exportada,
+         "dropout": cfg.get("dropout"), "bn_recalibration": bn_recalibration, "historia": hist}, indent=2))
     print(f"[{nombre}] listo: val mejor {mejor:.4f} (ep {mejor_epoca}), "
           f"val final {hist[-1]['val']:.4f}, {time.time() - t0:.0f}s")
 

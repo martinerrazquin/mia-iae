@@ -11,6 +11,7 @@ describir arquitecturas sin escribir una clase por modelo.
             ("uib", cout, n, stride, mid, k_start, k_mid, downsample, expand),
         ],
         "head": canales | None,                     # conv 1x1 antes del pooling (opcional)
+        "dropout": 0.1,                             # opcional, antes del clasificador
     }
 
 Tipos de bloque:
@@ -161,10 +162,16 @@ class Red(nn.Module):
         self.features = nn.Sequential(*capas)
         self.pool = nn.AdaptiveAvgPool2d(1)
         self.fc = nn.Linear(c, num_clases)
+        p = cfg.get("dropout")
+        if p is not None and not 0 <= p < 1:
+            raise ValueError("dropout debe estar en [0, 1)")
+        self.dropout = nn.Dropout(p) if p else None
 
     def forward(self, x):
-        x = self.pool(self.features(x))
-        return self.fc(torch.flatten(x, 1))
+        x = torch.flatten(self.pool(self.features(x)), 1)
+        if self.dropout is not None:
+            x = self.dropout(x)
+        return self.fc(x)
 
 
 def resnet_cifar(n: int, anchos=(16, 32, 64)) -> dict:

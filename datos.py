@@ -91,13 +91,21 @@ def normalizar(x_uint8: torch.Tensor) -> torch.Tensor:
     return (x_uint8.float() / 255.0 - mean) / std
 
 
-def augment(x: torch.Tensor, pad: int = 4) -> torch.Tensor:
-    """Random crop con padding de ceros + flip horizontal, por muestra, en GPU.
+def augment(x: torch.Tensor, pad: int = 4, *, pad_mode="constant",
+            cutout_size=0, cutout_p=0.5) -> torch.Tensor:
+    """Crop + flip, con padding reflect y Cutout opcionales, por muestra en GPU.
 
-    `x` ya normalizado [N,3,32,32]."""
+    `x` ya normalizado [N,3,H,W]. Cutout borra un cuadrado completo de
+    cutout_size píxeles por lado, con probabilidad cutout_p por imagen;
+    cero en espacio normalizado equivale al color medio del dataset.
+    """
     n, _, h, w = x.shape
     dev = x.device
-    xp = F.pad(x, (pad, pad, pad, pad))
+    if pad_mode not in ("constant", "reflect"):
+        raise ValueError("pad_mode debe ser constant o reflect")
+    if not 0 <= cutout_size <= min(h, w) or not 0 <= cutout_p <= 1:
+        raise ValueError("Cutout: tamaño o probabilidad inválidos")
+    xp = F.pad(x, (pad, pad, pad, pad), mode=pad_mode)
     dy = torch.randint(0, 2 * pad + 1, (n,), device=dev)
     dx = torch.randint(0, 2 * pad + 1, (n,), device=dev)
     ar_h = torch.arange(h, device=dev)
@@ -108,6 +116,16 @@ def augment(x: torch.Tensor, pad: int = 4) -> torch.Tensor:
     out = out.permute(0, 3, 1, 2)
     flip = torch.rand(n, device=dev) < 0.5
     out = torch.where(flip[:, None, None, None], out.flip(3), out)
+    if cutout_size and cutout_p:
+        aplicar = torch.rand(n, device=dev) < cutout_p
+        cy = torch.randint(0, h - cutout_size + 1, (n,), device=dev)
+        cx = torch.randint(0, w - cutout_size + 1, (n,), device=dev)
+        ry = ar_h[None, :] - cy[:, None]
+        rx = ar_w[None, :] - cx[:, None]
+        mask = (aplicar[:, None, None]
+                & ((ry >= 0) & (ry < cutout_size))[:, :, None]
+                & ((rx >= 0) & (rx < cutout_size))[:, None, :])
+        out = out.masked_fill(mask[:, None], 0)
     return out.contiguous()
 
 
