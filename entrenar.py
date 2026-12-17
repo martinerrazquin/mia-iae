@@ -181,6 +181,7 @@ def crear_optimizador(modelo, args):
 @dataclass
 class ConfigEntrenamiento:
     modelo: str
+    cfg: dict | None = None
     epocas: int = 200
     optimizer: str = "sgd"
     lr: float | None = None
@@ -229,8 +230,10 @@ def cargar_config(ruta: Path) -> ConfigEntrenamiento:
             raise ValueError(f"{k} debe ser un número finito")
     if type(args.recalibrate_bn) is not bool:
         raise ValueError("recalibrate_bn debe ser true o false")
-    if not isinstance(args.modelo, str) or args.modelo not in CONFIGS:
+    if not isinstance(args.modelo, str) or not args.modelo or (args.cfg is None and args.modelo not in CONFIGS):
         raise ValueError(f"Modelo desconocido: {args.modelo!r}")
+    if args.cfg is not None and not isinstance(args.cfg, dict):
+        raise ValueError("cfg debe ser un objeto JSON o null")
     if args.optimizer not in ("sgd", "adamw", "muon"):
         raise ValueError("optimizer debe ser sgd, adamw o muon")
     if args.pad_mode not in ("constant", "reflect"):
@@ -324,7 +327,7 @@ def main():
         idx = torch.randperm(len(xtr), generator=torch.Generator().manual_seed(args.seed))[:args.train_eval_n].to(dev)
         xtr_eval, ytr_eval = xtr[idx], ytr[idx]
 
-    cfg = dict(CONFIGS[args.modelo])
+    cfg = dict(CONFIGS[args.modelo] if args.cfg is None else args.cfg)
     if args.dropout is not None:
         cfg["dropout"] = args.dropout
     modelo = construir(cfg).to(dev).to(memory_format=torch.channels_last)
