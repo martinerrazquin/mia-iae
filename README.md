@@ -41,7 +41,7 @@ A partir de ellos se comprobó que las diferencias entre pesos y scores reales y
 
 ## Entregas Finales
 
-Los ONNX correspondientes a entregas finales se pueden encontrar en el subdirectorio [salidas/entrega_final](/salidas/entrega_final/).
+Los ONNX correspondientes a entregas finales se pueden encontrar en el subdirectorio [entrega_final](/entrega_final/).
 Los identificadores de cada uno son:
 
 * **bronce** y **plata**: `uib_wide_p6_kd50.onnx` (alias `plata.onnx`)
