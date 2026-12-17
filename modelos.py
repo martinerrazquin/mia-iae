@@ -332,6 +332,21 @@ CONFIGS: dict[str, dict] = {
         ],
         "head": None,
     },
+
+    "uib_v2d_wide": {
+        "stem": (16, 1, 3),
+        "stages": [
+            ("uib", 24, 1, 2, 16, 0, 3, "middle", False),
+            ("uib", 24, 1, 1, 24, 0, 3, "middle", False),
+            ("uib", 32, 1, 2, 64, 0, 3, "middle", True),
+            ("uib", 32, 1, 1, 96, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 112, 0, 3, "middle", True),
+            ("uib", 48, 1, 1, 144, 0, 3, "middle", True),
+            ("uib", 64, 1, 2, 96, 0, 3, "middle", True),
+            ("uib", 64, 1, 1, 64, 0, 3, "middle", False),
+        ],
+        "head": None,
+    },
 }
 
 
