@@ -347,6 +347,25 @@ CONFIGS: dict[str, dict] = {
         ],
         "head": None,
     },
+
+    "uib_gold_v1": {
+        "stem": (12, 1, 3),
+        "stages": [
+            # 16x16
+            ("uib", 16, 1, 2, 12, 0, 3, "middle", False),
+            ("uib", 16, 1, 1, 16, 0, 3, "middle", False),
+
+            # 8x8
+            ("uib", 24, 1, 2, 32, 0, 3, "middle", True),
+            ("uib", 24, 1, 1, 48, 0, 3, "middle", True),
+            ("uib", 32, 1, 1, 48, 0, 3, "middle", True),
+
+            # 4x4
+            ("uib", 48, 1, 2, 64, 0, 3, "middle", True),
+            ("uib", 64, 1, 1, 48, 0, 3, "middle", False),
+        ],
+        "head": None,
+    },
 }
 
 
