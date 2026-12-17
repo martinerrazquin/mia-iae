@@ -1,0 +1,17 @@
+{
+  "modelo": "uib_wide_p2.onnx",
+  "parametros": 59108,
+  "macs": 3685120,
+  "pico_activaciones_bytes": 22528,
+  "pico_en": "Conv /features/features.3/expansion/expansion.0/Conv",
+  "pesos_bytes": 95328,
+  "acc_int8": 0.6336,
+  "acc_float": 0.6435,
+  "niveles": [
+    "Bronce",
+    "Plata"
+  ],
+  "nivel": "Plata",
+  "compite": true,
+  "score": 0.06370129308509816
+}

@@ -1,0 +1,124 @@
+{
+  "modelo": "uib_wide_p4",
+  "cfg": {
+    "stem": [
+      16,
+      1,
+      3
+    ],
+    "stages": [
+      [
+        "uib",
+        24,
+        1,
+        2,
+        16,
+        0,
+        3,
+        "middle",
+        false
+      ],
+      [
+        "uib",
+        24,
+        1,
+        1,
+        24,
+        0,
+        3,
+        "middle",
+        false
+      ],
+      [
+        "uib",
+        32,
+        1,
+        2,
+        64,
+        0,
+        3,
+        "middle",
+        true
+      ],
+      [
+        "uib",
+        32,
+        1,
+        1,
+        80,
+        0,
+        3,
+        "middle",
+        true
+      ],
+      [
+        "uib",
+        48,
+        1,
+        1,
+        112,
+        0,
+        3,
+        "middle",
+        true
+      ],
+      [
+        "uib",
+        48,
+        1,
+        1,
+        120,
+        0,
+        3,
+        "middle",
+        true
+      ],
+      [
+        "uib",
+        64,
+        1,
+        2,
+        88,
+        0,
+        3,
+        "middle",
+        true
+      ],
+      [
+        "uib",
+        64,
+        1,
+        1,
+        64,
+        0,
+        3,
+        "middle",
+        false
+      ]
+    ],
+    "head": null,
+    "dropout": 0.1
+  },
+  "epocas": 50,
+  "optimizer": "sgd",
+  "bs": 128,
+  "lr": 0.001,
+  "wd": 0.0005,
+  "adam_lr": 0.001,
+  "adam_wd": 0.01,
+  "final_div_factor": 10,
+  "tail_epocas": 0,
+  "pad_mode": "reflect",
+  "cutout_size": 8,
+  "cutout_p": 0.5,
+  "dropout": 0.1,
+  "recalibrate_bn": false,
+  "init_from": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2/uib_wide_p4.pth",
+  "teacher": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2/uib_v2d_wide_ce_300_LR0.05_fdf10_padreflect_cutout8p0.5_drop0.1.pth",
+  "alpha": 0.3,
+  "T": 2.0,
+  "train_eval_n": 5000,
+  "seed": 0,
+  "salidas": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2",
+  "nombre": "uib_wide_p4_kd50"
+}

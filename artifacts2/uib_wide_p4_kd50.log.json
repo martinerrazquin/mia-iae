@@ -1,0 +1,188 @@
+{
+  "modelo": "uib_wide_p4",
+  "args": {
+    "modelo": "uib_wide_p4",
+    "cfg": "{'stem': [16, 1, 3], 'stages': [['uib', 24, 1, 2, 16, 0, 3, 'middle', False], ['uib', 24, 1, 1, 24, 0, 3, 'middle', False], ['uib', 32, 1, 2, 64, 0, 3, 'middle', True], ['uib', 32, 1, 1, 80, 0, 3, 'middle', True], ['uib', 48, 1, 1, 112, 0, 3, 'middle', True], ['uib', 48, 1, 1, 120, 0, 3, 'middle', True], ['uib', 64, 1, 2, 88, 0, 3, 'middle', True], ['uib', 64, 1, 1, 64, 0, 3, 'middle', False]], 'head': None, 'dropout': 0.1}",
+    "epocas": "50",
+    "optimizer": "sgd",
+    "lr": "0.001",
+    "adam_lr": "0.001",
+    "adam_wd": "0.01",
+    "train_eval_n": "5000",
+    "final_div_factor": "10",
+    "tail_epocas": "0",
+    "wd": "0.0005",
+    "pad_mode": "reflect",
+    "cutout_size": "8",
+    "cutout_p": "0.5",
+    "dropout": "0.1",
+    "recalibrate_bn": "False",
+    "bs": "128",
+    "teacher": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2/uib_v2d_wide_ce_300_LR0.05_fdf10_padreflect_cutout8p0.5_drop0.1.pth",
+    "init_from": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2/uib_wide_p4.pth",
+    "alpha": "0.3",
+    "T": "2.0",
+    "seed": "0",
+    "nombre": "uib_wide_p4_kd50",
+    "salidas": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2"
+  },
+  "parametros": 58908,
+  "val_final": 0.6602,
+  "val_mejor": 0.6602,
+  "mejor_epoca": 50,
+  "val_exportada": 0.6602,
+  "dropout": 0.1,
+  "bn_recalibration": null,
+  "historia": [
+    {
+      "epoca": 5,
+      "val": 0.657,
+      "lr": 0.0009932488451843476,
+      "lrs": [
+        0.0009932488451843476
+      ],
+      "train_acc": 0.6971333622932434,
+      "train_ce": 1.033353328704834,
+      "train_loss": 0.8134156465530396,
+      "val_loss": 1.23282333984375,
+      "train_eval_acc": 0.7706,
+      "train_eval_loss": 0.75563818359375,
+      "seg": 37
+    },
+    {
+      "epoca": 10,
+      "val": 0.6556,
+      "lr": 0.0009403395068472121,
+      "lrs": [
+        0.0009403395068472121
+      ],
+      "train_acc": 0.6958000063896179,
+      "train_ce": 1.035768985748291,
+      "train_loss": 0.8157483339309692,
+      "val_loss": 1.23116787109375,
+      "train_eval_acc": 0.7722,
+      "train_eval_loss": 0.757505712890625,
+      "seg": 66
+    },
+    {
+      "epoca": 15,
+      "val": 0.6554,
+      "lr": 0.000840254377954742,
+      "lrs": [
+        0.000840254377954742
+      ],
+      "train_acc": 0.6981555819511414,
+      "train_ce": 1.0286235809326172,
+      "train_loss": 0.8102948665618896,
+      "val_loss": 1.23356328125,
+      "train_eval_acc": 0.7696,
+      "train_eval_loss": 0.75265625,
+      "seg": 96
+    },
+    {
+      "epoca": 20,
+      "val": 0.6552,
+      "lr": 0.00070383923520322,
+      "lrs": [
+        0.00070383923520322
+      ],
+      "train_acc": 0.6993333697319031,
+      "train_ce": 1.0216240882873535,
+      "train_loss": 0.804293155670166,
+      "val_loss": 1.22996796875,
+      "train_eval_acc": 0.7704,
+      "train_eval_loss": 0.7530986328125,
+      "seg": 126
+    },
+    {
+      "epoca": 25,
+      "val": 0.656,
+      "lr": 0.0005458767760088046,
+      "lrs": [
+        0.0005458767760088046
+      ],
+      "train_acc": 0.7028000354766846,
+      "train_ce": 1.0168826580047607,
+      "train_loss": 0.801146388053894,
+      "val_loss": 1.225666796875,
+      "train_eval_acc": 0.7726,
+      "train_eval_loss": 0.74730361328125,
+      "seg": 155
+    },
+    {
+      "epoca": 30,
+      "val": 0.6558,
+      "lr": 0.00038348468386530446,
+      "lrs": [
+        0.00038348468386530446
+      ],
+      "train_acc": 0.7004666924476624,
+      "train_ce": 1.019454836845398,
+      "train_loss": 0.8023335337638855,
+      "val_loss": 1.228401953125,
+      "train_eval_acc": 0.7714,
+      "train_eval_loss": 0.74609306640625,
+      "seg": 185
+    },
+    {
+      "epoca": 35,
+      "val": 0.658,
+      "lr": 0.00023426066172939879,
+      "lrs": [
+        0.00023426066172939879
+      ],
+      "train_acc": 0.7020888924598694,
+      "train_ce": 1.0181739330291748,
+      "train_loss": 0.800577700138092,
+      "val_loss": 1.22438681640625,
+      "train_eval_acc": 0.7744,
+      "train_eval_loss": 0.74454931640625,
+      "seg": 215
+    },
+    {
+      "epoca": 40,
+      "val": 0.6592,
+      "lr": 0.00011437544784878524,
+      "lrs": [
+        0.00011437544784878524
+      ],
+      "train_acc": 0.7017333507537842,
+      "train_ce": 1.0094915628433228,
+      "train_loss": 0.7931675314903259,
+      "val_loss": 1.2221001953125,
+      "train_eval_acc": 0.7778,
+      "train_eval_loss": 0.7416759765625,
+      "seg": 245
+    },
+    {
+      "epoca": 45,
+      "val": 0.6574,
+      "lr": 3.6820465358185854e-05,
+      "lrs": [
+        3.6820465358185854e-05
+      ],
+      "train_acc": 0.7060889005661011,
+      "train_ce": 1.002846360206604,
+      "train_loss": 0.7873630523681641,
+      "val_loss": 1.223864453125,
+      "train_eval_acc": 0.7756,
+      "train_eval_loss": 0.739987890625,
+      "seg": 274
+    },
+    {
+      "epoca": 50,
+      "val": 0.6602,
+      "lr": 1e-05,
+      "lrs": [
+        1e-05
+      ],
+      "train_acc": 0.705822229385376,
+      "train_ce": 1.0020074844360352,
+      "train_loss": 0.7864304184913635,
+      "val_loss": 1.2242021484375,
+      "train_eval_acc": 0.7752,
+      "train_eval_loss": 0.74215634765625,
+      "seg": 304
+    }
+  ]
+}

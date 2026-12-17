@@ -1,0 +1,16 @@
+{
+  "modelo": "uib_wide_p3.onnx",
+  "parametros": 58124,
+  "macs": 3651200,
+  "pico_activaciones_bytes": 22528,
+  "pico_en": "Conv /features/features.3/expansion/expansion.0/Conv",
+  "pesos_bytes": 94336,
+  "acc_int8": 0.6284,
+  "acc_float": 0.6405,
+  "niveles": [
+    "Plata"
+  ],
+  "nivel": "Plata",
+  "compite": false,
+  "score": 0.06305601207673639
+}

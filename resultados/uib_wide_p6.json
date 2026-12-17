@@ -1,0 +1,16 @@
+{
+  "modelo": "uib_wide_p6.onnx",
+  "parametros": 56388,
+  "macs": 3506304,
+  "pico_activaciones_bytes": 20480,
+  "pico_en": "Conv /features/features.1/middle_dw/middle_dw.0/Conv",
+  "pesos_bytes": 93184,
+  "acc_int8": 0.6201,
+  "acc_float": 0.6378,
+  "niveles": [
+    "Plata"
+  ],
+  "nivel": "Plata",
+  "compite": false,
+  "score": 0.061887162385298726
+}

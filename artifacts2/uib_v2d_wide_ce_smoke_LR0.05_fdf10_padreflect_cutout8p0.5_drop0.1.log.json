@@ -1,0 +1,52 @@
+{
+  "modelo": "uib_v2d_wide",
+  "args": {
+    "modelo": "uib_v2d_wide",
+    "epocas": "5",
+    "optimizer": "sgd",
+    "lr": "0.05",
+    "adam_lr": "0.001",
+    "adam_wd": "0.01",
+    "train_eval_n": "5000",
+    "final_div_factor": "10",
+    "tail_epocas": "0",
+    "wd": "0.0005",
+    "pad_mode": "reflect",
+    "cutout_size": "8",
+    "cutout_p": "0.5",
+    "dropout": "0.1",
+    "recalibrate_bn": "False",
+    "bs": "128",
+    "teacher": "None",
+    "init_from": "None",
+    "alpha": "0.5",
+    "T": "4.0",
+    "seed": "0",
+    "nombre": "uib_v2d_wide_ce_smoke_LR0.05_fdf10_padreflect_cutout8p0.5_drop0.1",
+    "salidas": "/content/drive/MyDrive/posgrado/MIA/IAE/salidas2"
+  },
+  "parametros": 63756,
+  "val_final": 0.3672,
+  "val_mejor": 0.3672,
+  "mejor_epoca": 5,
+  "val_exportada": 0.3672,
+  "dropout": 0.1,
+  "bn_recalibration": null,
+  "historia": [
+    {
+      "epoca": 5,
+      "val": 0.3672,
+      "lr": 0.0005,
+      "lrs": [
+        0.0005
+      ],
+      "train_acc": 0.3186222314834595,
+      "train_ce": 2.64383864402771,
+      "train_loss": 2.64383864402771,
+      "val_loss": 2.43141640625,
+      "train_eval_acc": 0.3744,
+      "train_eval_loss": 2.394654296875,
+      "seg": 31
+    }
+  ]
+}
