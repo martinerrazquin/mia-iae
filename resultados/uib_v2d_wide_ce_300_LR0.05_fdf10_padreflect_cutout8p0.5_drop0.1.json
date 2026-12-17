@@ -1,0 +1,17 @@
+{
+  "modelo": "uib_v2d_wide_ce_300_LR0.05_fdf10_padreflect_cutout8p0.5_drop0.1.onnx",
+  "parametros": 62276,
+  "macs": 3883776,
+  "pico_activaciones_bytes": 22528,
+  "pico_en": "Conv /features/features.3/expansion/expansion.0/Conv",
+  "pesos_bytes": 98608,
+  "acc_int8": 0.6336,
+  "acc_float": 0.6435,
+  "niveles": [
+    "Bronce",
+    "Plata"
+  ],
+  "nivel": "Plata",
+  "compite": true,
+  "score": 0.06617881466899767
+}
